@@ -77,9 +77,19 @@ velocidad desde la compra anterior, dispositivo / comercio / ciudad nuevos, paí
 - **Gradient Boosting** (`HistGradientBoostingClassifier`): aprende de fraudes confirmados, con
   la clase fraude reponderada porque es solo el 0,3 % de los datos.
 
+## Revisar una alerta
+
+El archivo `reports/alertas_octubre.csv` es una salida de evaluación para este conjunto sintético.
+[`docs/guia_revision_alertas.md`](docs/guia_revision_alertas.md) explica qué significa cada campo,
+cómo priorizar una revisión y qué cosas conviene confirmar antes de escalar un caso.
+
+En particular, `score_modelo` sirve para **ordenar y priorizar** transacciones: no es una
+probabilidad calibrada de fraude. Y `es_fraude` / `tipo_fraude` son etiquetas conocidas del
+simulador para evaluar el experimento; no existirían al momento de investigar una transacción real.
+
 ## Decisiones de diseño
 
-- **Sin fuga de datos.** Cada variable usa solo información anterior a la transacción, así que el
+- **Sin fuga de datos.** Cada variable usa solo información disponible hasta la transacción, así que el
   modelo podría correr en tiempo real. Hay un test que lo verifica (`test_sin_fuga_de_datos`).
 - **Split temporal, no aleatorio.** Se entrena con agosto–septiembre y se evalúa con octubre. Un
   split al azar mezclaría compras de un mismo ataque entre entrenamiento y prueba e inflaría los
@@ -89,24 +99,26 @@ velocidad desde la compra anterior, dispositivo / comercio / ciudad nuevos, paí
 - **Presupuesto de alertas.** Un equipo de fraude no puede revisar todo; se comparan los métodos
   revisando la misma cantidad de casos.
 - **Métricas de negocio.** Además de métricas por transacción, se mide cuántos ataques se detectan
-  y cuánta plata se protege bloqueando la tarjeta en la primera alerta.
+  y cuánta plata se protegería bajo el supuesto de bloquear la tarjeta en la primera alerta.
 
 ## Limitaciones
 
 - Los datos sintéticos son más "limpios" que los reales: los resultados son optimistas. Con datos
-  reales hay etiquetas que llegan tarde (contracargos semanas después), fraude que cambia con el
-  tiempo y muchos más falsos positivos.
+  reales hay etiquetas que llegan tarde (contracargos semanas después), fraude que cambia con
+  el tiempo y muchos más falsos positivos.
 - Una tarjeta por cliente y sin datos de comercio (MCC real), IP ni huella de dispositivo.
+- El monto protegido es una estimación del simulador: supone que bloquear la tarjeta detiene el
+  resto del episodio y no descuenta efectos de fricción, reclamos ni costos operacionales.
 
 ## Cómo ejecutarlo
 
 ```bash
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\\Scripts\\activate
 pip install -r requirements.txt
 
-python -m fraude.pipeline              # todo: datos, reglas, modelos y reportes (~40 s)
-python -m fraude.pipeline --clientes 400   # versión rápida
-pytest -q                              # 12 pruebas
+python -m fraude.pipeline                 # todo: datos, reglas, modelos y reportes (~40 s)
+python -m fraude.pipeline --clientes 400  # versión rápida
+pytest -q                                # 12 pruebas
 ```
 
 Salidas: `reports/metricas.md`, `reports/figuras/*.png` y `reports/alertas_octubre.csv`
